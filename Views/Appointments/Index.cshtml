@@ -1,0 +1,36 @@
+﻿@model IEnumerable<Appointment>
+@{
+    ViewData["Title"] = "Randevular";
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Randevular</h2>
+    <a class="btn btn-primary" asp-action="Create">Yeni Randevu</a>
+</div>
+<table class="table table-striped">
+    <thead><tr><th>Tarih / Saat</th><th>Hasta</th><th>Hekim</th><th>Hizmet</th><th>Durum</th><th>İşlem</th></tr></thead>
+    <tbody>
+    @foreach (var a in Model)
+    {
+        <tr>
+            <td>@a.AppointmentDate.ToString("dd.MM.yyyy HH:mm")</td>
+            <td>@a.Pet?.Name</td>
+            <td>@a.Veterinarian?.FullName</td>
+            <td>@a.ServiceItem?.Name</td>
+            <td>@a.Status</td>
+            <td>
+                <form asp-action="UpdateStatus" method="post" class="d-flex gap-1">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@a.Id" />
+                    <select name="status" class="form-select form-select-sm" style="width:auto;">
+                        <option value="0" selected="@(a.Status == AppointmentStatus.Pending)">Pending</option>
+                        <option value="1" selected="@(a.Status == AppointmentStatus.Confirmed)">Confirmed</option>
+                        <option value="2" selected="@(a.Status == AppointmentStatus.Completed)">Completed</option>
+                        <option value="3" selected="@(a.Status == AppointmentStatus.Cancelled)">Cancelled</option>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">Kaydet</button>
+                </form>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

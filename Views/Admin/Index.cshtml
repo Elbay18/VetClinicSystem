@@ -1,0 +1,36 @@
+﻿@model IEnumerable<Veterinarian>
+@{
+    ViewData["Title"] = "Klinik Yönetimi";
+    var services = ViewBag.Services as IEnumerable<ServiceItem> ?? Enumerable.Empty<ServiceItem>();
+}
+<h2>Veteriner Hekimler</h2>
+<table class="table table-bordered mb-4">
+    <thead><tr><th>Ad Soyad</th><th>Uzmanlık</th><th>Lisans No</th><th>Durum</th></tr></thead>
+    <tbody>
+    @foreach (var v in Model)
+    {
+        <tr>
+            <td>@v.FullName</td>
+            <td>@v.Specialization</td>
+            <td>@v.LicenseNumber</td>
+            <td>@(v.IsAvailable ? "Müsait" : "Meşgul")</td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<h2>Klinik Hizmetleri</h2>
+<table class="table table-bordered">
+    <thead><tr><th>Hizmet</th><th>Kategori</th><th>Süre (dk)</th><th>Ücret</th></tr></thead>
+    <tbody>
+    @foreach (var s in services)
+    {
+        <tr>
+            <td>@s.Name</td>
+            <td>@s.Category</td>
+            <td>@s.DurationMinutes</td>
+            <td>@s.Price.ToString("N2") ₺</td>
+        </tr>
+    }
+    </tbody>
+</table>

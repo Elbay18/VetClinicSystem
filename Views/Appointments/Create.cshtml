@@ -1,0 +1,16 @@
+﻿@model Appointment
+@{
+    ViewData["Title"] = "Yeni Randevu";
+}
+<h2>Yeni Randevu Oluştur</h2>
+<form asp-action="Create" method="post" style="max-width:520px;">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="All" class="text-danger mb-2"></div>
+    <div class="mb-3"><label asp-for="PetId" class="form-label">Hasta</label><select asp-for="PetId" asp-items="ViewBag.Pets" class="form-select"></select></div>
+    <div class="mb-3"><label asp-for="VeterinarianId" class="form-label">Hekim</label><select asp-for="VeterinarianId" asp-items="ViewBag.Veterinarians" class="form-select"></select></div>
+    <div class="mb-3"><label asp-for="ServiceItemId" class="form-label">Hizmet</label><select asp-for="ServiceItemId" asp-items="ViewBag.Services" class="form-select"></select></div>
+    <div class="mb-3"><label asp-for="AppointmentDate" class="form-label">Tarih ve Saat</label><input asp-for="AppointmentDate" type="datetime-local" class="form-control" /></div>
+    <div class="mb-3"><label asp-for="Complaint" class="form-label">Şikayet / Not</label><textarea asp-for="Complaint" class="form-control"></textarea></div>
+    <button type="submit" class="btn btn-success">Randevu Oluştur</button>
+    <a asp-action="Index" class="btn btn-secondary">İptal</a>
+</form>

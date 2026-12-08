@@ -1,0 +1,32 @@
+﻿@model Pet
+@{
+    ViewData["Title"] = "Aşı Kayıtları";
+}
+<h2>@Model.Name — Aşı Kayıtları</h2>
+<table class="table table-bordered mb-4">
+    <thead><tr><th>Aşı Adı</th><th>Yapılma Tarihi</th><th>Sonraki Tarih</th><th>Parti No</th><th>Not</th></tr></thead>
+    <tbody>
+    @foreach (var v in Model.VaccineRecords)
+    {
+        <tr>
+            <td>@v.VaccineName</td>
+            <td>@v.AdministeredDate.ToShortDateString()</td>
+            <td>@(v.NextDueDate?.ToShortDateString() ?? "-")</td>
+            <td>@(v.BatchNumber ?? "-")</td>
+            <td>@(v.Notes ?? "-")</td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<h4>Yeni Aşı Kaydı Ekle</h4>
+<form asp-action="AddVaccine" method="post" class="row g-3" style="max-width:640px;">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="petId" value="@Model.Id" />
+    <div class="col-md-6"><label class="form-label">Aşı Adı</label><input type="text" name="vaccineName" class="form-control" required /></div>
+    <div class="col-md-6"><label class="form-label">Yapılma Tarihi</label><input type="date" name="administeredDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" required /></div>
+    <div class="col-md-6"><label class="form-label">Sonraki Tarih</label><input type="date" name="nextDueDate" class="form-control" /></div>
+    <div class="col-md-6"><label class="form-label">Parti No</label><input type="text" name="batchNumber" class="form-control" /></div>
+    <div class="col-12"><label class="form-label">Not</label><input type="text" name="notes" class="form-control" /></div>
+    <div class="col-12"><button type="submit" class="btn btn-success">Aşı Ekle</button></div>
+</form>

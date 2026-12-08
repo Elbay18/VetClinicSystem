@@ -1,0 +1,13 @@
+﻿@{
+    ViewData["Title"] = "Klinik Paneli";
+}
+<div class="p-4 bg-light rounded-3 mb-4">
+    <h1 class="display-6">Veteriner Kliniği Randevu ve Hasta Takip Sistemi</h1>
+    <p class="lead mb-0">Hasta kayıtları, aşı takvimi, randevu yönetimi, REST API ve MCP araçları aktif.</p>
+</div>
+<div class="row g-3">
+    <div class="col-md-3"><div class="card p-3"><h6>Klinikler</h6><h3>@ViewBag.ClinicCount</h3></div></div>
+    <div class="col-md-3"><div class="card p-3"><h6>Kayıtlı Hastalar</h6><h3>@ViewBag.PetCount</h3></div></div>
+    <div class="col-md-3"><div class="card p-3"><h6>Toplam Randevu</h6><h3>@ViewBag.AppointmentCount</h3></div></div>
+    <div class="col-md-3"><div class="card p-3"><h6>Yaklaşan Aşı (30 Gün)</h6><h3>@ViewBag.DueVaccineCount</h3></div></div>
+</div>
