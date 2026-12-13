@@ -1,36 +1,68 @@
-﻿@model IEnumerable<Appointment>
+﻿@model IEnumerable<dynamic>
 @{
     ViewData["Title"] = "Randevular";
+    var items = Model?.ToList() ?? new List<dynamic>();
 }
+
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>Randevular</h2>
-    <a class="btn btn-primary" asp-action="Create">Yeni Randevu</a>
+    <div>
+        <h2 class="h4 mb-1">Randevular</h2>
+        <p class="text-muted small mb-0">Klinik randevu kayıtlarını ve durumlarını görüntüleyin.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">+ Yeni Randevu</a>
 </div>
-<table class="table table-striped">
-    <thead><tr><th>Tarih / Saat</th><th>Hasta</th><th>Hekim</th><th>Hizmet</th><th>Durum</th><th>İşlem</th></tr></thead>
-    <tbody>
-    @foreach (var a in Model)
-    {
-        <tr>
-            <td>@a.AppointmentDate.ToString("dd.MM.yyyy HH:mm")</td>
-            <td>@a.Pet?.Name</td>
-            <td>@a.Veterinarian?.FullName</td>
-            <td>@a.ServiceItem?.Name</td>
-            <td>@a.Status</td>
-            <td>
-                <form asp-action="UpdateStatus" method="post" class="d-flex gap-1">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="id" value="@a.Id" />
-                    <select name="status" class="form-select form-select-sm" style="width:auto;">
-                        <option value="0" selected="@(a.Status == AppointmentStatus.Pending)">Pending</option>
-                        <option value="1" selected="@(a.Status == AppointmentStatus.Confirmed)">Confirmed</option>
-                        <option value="2" selected="@(a.Status == AppointmentStatus.Completed)">Completed</option>
-                        <option value="3" selected="@(a.Status == AppointmentStatus.Cancelled)">Cancelled</option>
-                    </select>
-                    <button type="submit" class="btn btn-sm btn-outline-secondary">Kaydet</button>
-                </form>
-            </td>
-        </tr>
-    }
-    </tbody>
-</table>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        @if (!items.Any())
+        {
+            <div class="text-center py-5 px-3">
+                <p class="text-muted mb-3">Henüz kayıtlı randevu bulunmuyor.</p>
+                <a asp-action="Create" class="btn btn-outline-primary btn-sm">İlk Randevuyu Oluştur</a>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tarih / Saat</th>
+                            <th>Hasta</th>
+                            <th>Sahibi</th>
+                            <th>Durum</th>
+                            <th class="text-end">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in items)
+                        {
+                            string statusText = item.Status?.ToString() ?? "Bekliyor";
+                            string badgeClass = statusText.ToLowerInvariant() switch
+                            {
+                                "onaylandı" or "approved" or "confirmed" => "bg-success",
+                                "tamamlandı" or "completed" => "bg-primary",
+                                "iptal" or "cancelled" or "canceled" => "bg-danger",
+                                _ => "bg-warning text-dark"
+                            };
+
+                            <tr>
+                                <td>@item.AppointmentDate</td>
+                                <td>@(item.Pet?.Name ?? item.PetName ?? "-")</td>
+                                <td>@(item.OwnerName ?? item.Pet?.OwnerName ?? "-")</td>
+                                <td>
+                                    <span class="badge rounded-pill @badgeClass">@statusText</span>
+                                </td>
+                                <td class="text-end">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Detay</a>
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">Sil</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
