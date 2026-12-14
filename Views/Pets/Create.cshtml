@@ -2,16 +2,71 @@
 @{
     ViewData["Title"] = "Yeni Hasta";
 }
-<h2>Yeni Hasta Ekle</h2>
-<form asp-action="Create" method="post" style="max-width:520px;">
-    @Html.AntiForgeryToken()
-    <div asp-validation-summary="All" class="text-danger mb-2"></div>
-    <div class="mb-3"><label asp-for="Name" class="form-label">Ad</label><input asp-for="Name" class="form-control" required /></div>
-    <div class="mb-3"><label asp-for="Species" class="form-label">Tür</label><input asp-for="Species" class="form-control" required /></div>
-    <div class="mb-3"><label asp-for="Breed" class="form-label">Irk</label><input asp-for="Breed" class="form-control" required /></div>
-    <div class="mb-3"><label asp-for="WeightKg" class="form-label">Kilo (kg)</label><input asp-for="WeightKg" type="number" step="0.1" class="form-control" /></div>
-    <div class="mb-3"><label asp-for="MicrochipCode" class="form-label">Mikroçip No</label><input asp-for="MicrochipCode" class="form-control" /></div>
-    <div class="mb-3"><label asp-for="Notes" class="form-label">Notlar</label><textarea asp-for="Notes" class="form-control"></textarea></div>
-    <button type="submit" class="btn btn-success">Kaydet</button>
-    <a asp-action="Index" class="btn btn-secondary">İptal</a>
-</form>
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h2 class="h4 mb-1">Yeni Hasta Ekle</h2>
+                <p class="text-muted small mb-0">Hasta bilgilerini girerek yeni kayıt oluşturun.</p>
+            </div>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Listeye Dön</a>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <form asp-action="Create" method="post">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Name" class="form-label fw-medium">Ad</label>
+                            <input asp-for="Name" class="form-control" required />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Species" class="form-label fw-medium">Tür</label>
+                            <input asp-for="Species" class="form-control" required />
+                            <span asp-validation-for="Species" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Breed" class="form-label fw-medium">Irk</label>
+                            <input asp-for="Breed" class="form-control" required />
+                            <span asp-validation-for="Breed" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="WeightKg" class="form-label fw-medium">Kilo (kg)</label>
+                            <input asp-for="WeightKg" type="number" step="0.1" class="form-control" />
+                            <span asp-validation-for="WeightKg" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="MicrochipCode" class="form-label fw-medium">Mikroçip No</label>
+                            <input asp-for="MicrochipCode" class="form-control" />
+                            <span asp-validation-for="MicrochipCode" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="Notes" class="form-label fw-medium">Notlar</label>
+                            <textarea asp-for="Notes" rows="3" class="form-control"></textarea>
+                            <span asp-validation-for="Notes" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-4">
+                        <a asp-action="Index" class="btn btn-light border">İptal</a>
+                        <button type="submit" class="btn btn-success px-4">Kaydet</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
