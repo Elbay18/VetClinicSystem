@@ -48,6 +48,7 @@ public class AccountController : Controller
     [HttpGet]
     public IActionResult Register() => View();
 
+    // Yeni Register akışı: kullanıcıyı varsayılan olarak "Üye" rolünde oluşturur
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(string fullName, string email, string password)
@@ -63,14 +64,14 @@ public class AccountController : Controller
             UserName = email.Trim(),
             Email = email.Trim(),
             FullName = fullName.Trim(),
-            Role = "Owner",
+            Role = "Üye",
             EmailConfirmed = true
         };
 
         var createResult = await _userManager.CreateAsync(user, password);
         if (createResult.Succeeded)
         {
-            await _userManager.AddToRoleAsync(user, "Owner");
+            await _userManager.AddToRoleAsync(user, "Üye");
             await _signInManager.SignInAsync(user, isPersistent: false);
             return RedirectToAction("Index", "Home");
         }

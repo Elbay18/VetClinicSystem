@@ -1,0 +1,75 @@
+@model Appointment
+@{
+    ViewData["Title"] = "Randevu Düzenle";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h2 class="h4 mb-1">Randevu Düzenle</h2>
+                <p class="text-muted small mb-0">Randevu bilgilerini ve durumunu güncelleyin.</p>
+            </div>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Listeye Dön</a>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <form asp-action="Edit" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="Id" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="PetId" class="form-label fw-medium">Hasta</label>
+                        <select asp-for="PetId" asp-items="ViewBag.Pets" class="form-select"></select>
+                        <span asp-validation-for="PetId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="VeterinarianId" class="form-label fw-medium">Hekim</label>
+                            <select asp-for="VeterinarianId" asp-items="ViewBag.Veterinarians" class="form-select"></select>
+                            <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="ServiceItemId" class="form-label fw-medium">Hizmet</label>
+                            <select asp-for="ServiceItemId" asp-items="ViewBag.Services" class="form-select"></select>
+                            <span asp-validation-for="ServiceItemId" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="AppointmentDate" class="form-label fw-medium">Tarih ve Saat</label>
+                            <input asp-for="AppointmentDate" type="datetime-local" class="form-control" />
+                            <span asp-validation-for="AppointmentDate" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Status" class="form-label fw-medium">Durum</label>
+                            <select asp-for="Status" asp-items="Html.GetEnumSelectList<AppointmentStatus>()" class="form-select"></select>
+                            <span asp-validation-for="Status" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Complaint" class="form-label fw-medium">Şikayet / Not</label>
+                        <textarea asp-for="Complaint" rows="3" class="form-control"></textarea>
+                        <span asp-validation-for="Complaint" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-2">
+                        <a asp-action="Index" class="btn btn-light border">İptal</a>
+                        <button type="submit" class="btn btn-primary px-4">Kaydet</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

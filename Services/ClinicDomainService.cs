@@ -86,4 +86,70 @@ public class ClinicDomainService
             ))
             .ToListAsync();
     }
+
+    public async Task<(bool IsValid, string ErrorMessage)> ValidateAppointmentSlotAsync(
+        int veterinarianId,
+        int serviceItemId,
+        DateTime startAt,
+        int? ignoreAppointmentId = null)
+    {
+        var vet = await _db.Veterinarians.AsNoTracking().FirstOrDefaultAsync(v => v.Id == veterinarianId);
+        if (vet is null)
+            return (false, "Seçilen veteriner hekim bulunamadı.");
+
+        if (!vet.IsAvailable)
+            return (false, $"{vet.FullName} şu an randevu alımına müsait değildir.");
+
+        var service = await _db.ServiceItems.AsNoTracking().FirstOrDefaultAsync(s => s.Id == serviceItemId);
+        if (service is null)
+            return (false, "Seçilen hizmet bulunamadı.");
+
+        if (startAt < DateTime.Now)
+            return (false, "Geçmiş bir tarih/saat için randevu oluşturulamaz.");
+
+        var durationMinutes = Math.Max(15, service.DurationMinutes);
+        var endAt = startAt.AddMinutes(durationMinutes);
+
+        var workStart = startAt.Date.AddHours(9);
+        var workEnd = startAt.Date.AddHours(18);
+        if (startAt < workStart || endAt > workEnd)
+            return (false, "Randevu ve hizmet süresi hekimin müsaitlik saatleri (09:00 - 18:00) içinde olmalıdır.");
+
+        var dayStart = startAt.Date;
+        var dayEnd = dayStart.AddDays(1);
+
+        var sameDayAppointments = await _db.Appointments
+            .Include(a => a.ServiceItem)
+            .AsNoTracking()
+            .Where(a =>
+                a.VeterinarianId == veterinarianId &&
+                a.AppointmentDate >= dayStart &&
+                a.AppointmentDate < dayEnd &&
+                (!ignoreAppointmentId.HasValue || a.Id != ignoreAppointmentId.Value))
+            .ToListAsync();
+
+        foreach (var existing in sameDayAppointments)
+        {
+            var statusName = existing.Status.ToString();
+            if (string.Equals(statusName, "Rejected", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(statusName, "Cancelled", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(statusName, "Reddedildi", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var existingStart = existing.AppointmentDate;
+            var existingDuration = Math.Max(15, existing.ServiceItem?.DurationMinutes ?? 30);
+            var existingEnd = existingStart.AddMinutes(existingDuration);
+
+            // Aynı üye veya farklı bir üye fark etmeksizin saat aralığı çakışırsa engelle
+            if (startAt < existingEnd && endAt > existingStart)
+            {
+                return (false,
+                    $"Hata: {vet.FullName} için {startAt:dd.MM.yyyy} {startAt:HH:mm} - {endAt:HH:mm} ({durationMinutes} dk) aralığı dolu! Mevcut randevu: {existingStart:HH:mm} - {existingEnd:HH:mm}. Lütfen başka bir saat veya hekim seçin.");
+            }
+        }
+
+        return (true, string.Empty);
+    }
 }

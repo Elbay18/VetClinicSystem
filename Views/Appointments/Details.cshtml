@@ -1,0 +1,48 @@
+@model Appointment
+@{
+    ViewData["Title"] = "Randevu Detayı";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h2 class="h4 mb-1">Randevu Detayı</h2>
+                <p class="text-muted small mb-0">Randevu kayıt bilgilerini inceleyin.</p>
+            </div>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Listeye Dön</a>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Tarih / Saat</dt>
+                    <dd class="col-sm-8">@Model.AppointmentDate</dd>
+
+                    <dt class="col-sm-4">Hasta</dt>
+                    <dd class="col-sm-8">@(Model.Pet?.Name ?? "-")</dd>
+
+                    <dt class="col-sm-4">Sahibi</dt>
+                    <dd class="col-sm-8">@(Model.Owner?.FullName ?? Model.Owner?.UserName ?? Model.Owner?.Email ?? "-")</dd>
+
+                    <dt class="col-sm-4">Hekim</dt>
+                    <dd class="col-sm-8">@(Model.Veterinarian?.FullName ?? "-")</dd>
+
+                    <dt class="col-sm-4">Hizmet</dt>
+                    <dd class="col-sm-8">@(Model.ServiceItem?.Name ?? "-")</dd>
+
+                    <dt class="col-sm-4">Durum</dt>
+                    <dd class="col-sm-8">@Model.Status</dd>
+
+                    <dt class="col-sm-4">Şikayet / Not</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Complaint) ? "-" : Model.Complaint)</dd>
+                </dl>
+
+                <div class="d-flex justify-content-end gap-2 pt-4">
+                    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary">Düzenle</a>
+                    <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-outline-danger">Sil</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

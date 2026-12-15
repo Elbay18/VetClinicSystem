@@ -1,7 +1,93 @@
 ﻿@model IEnumerable<dynamic>
+@using Microsoft.CSharp.RuntimeBinder
 @{
     ViewData["Title"] = "Randevular";
     var items = Model?.ToList() ?? new List<dynamic>();
+
+    string TryGetString(object? obj, string propName)
+    {
+        if (obj == null) return string.Empty;
+        try
+        {
+            var prop = obj.GetType().GetProperty(propName);
+            var val = prop?.GetValue(obj);
+            return val?.ToString() ?? string.Empty;
+        }
+        catch
+        {
+            try
+            {
+                dynamic d = obj;
+                var val = propName switch
+                {
+                    "Name" => d.Name,
+                    "FullName" => d.FullName,
+                    "UserName" => d.UserName,
+                    "Email" => d.Email,
+                    "Status" => d.Status,
+                    "AppointmentDate" => d.AppointmentDate,
+                    "Id" => d.Id,
+                    _ => null
+                };
+                return val?.ToString() ?? string.Empty;
+            }
+            catch (RuntimeBinderException)
+            {
+                return string.Empty;
+            }
+        }
+    }
+
+    object? TryGetObject(object? obj, string propName)
+    {
+        if (obj == null) return null;
+        try
+        {
+            return obj.GetType().GetProperty(propName)?.GetValue(obj);
+        }
+        catch
+        {
+            try
+            {
+                dynamic d = obj;
+                return propName switch
+                {
+                    "Pet" => d.Pet,
+                    "Owner" => d.Owner,
+                    "ApplicationUser" => d.ApplicationUser,
+                    "User" => d.User,
+                    _ => null
+                };
+            }
+            catch (RuntimeBinderException)
+            {
+                return null;
+            }
+        }
+    }
+
+    string ResolveOwnerText(object? item)
+    {
+        var pet = TryGetObject(item, "Pet");
+        var owner = TryGetObject(pet, "Owner")
+                    ?? TryGetObject(item, "Owner")
+                    ?? TryGetObject(pet, "ApplicationUser")
+                    ?? TryGetObject(pet, "User")
+                    ?? TryGetObject(item, "ApplicationUser")
+                    ?? TryGetObject(item, "User");
+
+        var candidates = new[]
+        {
+            TryGetString(owner, "FullName"),
+            TryGetString(owner, "Name"),
+            TryGetString(owner, "UserName"),
+            TryGetString(owner, "Email"),
+            TryGetString(item, "OwnerFullName"),
+            TryGetString(pet, "OwnerFullName")
+        };
+
+        return candidates.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s)) ?? "-";
+    }
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -37,7 +123,8 @@
                     <tbody>
                         @foreach (var item in items)
                         {
-                            string statusText = item.Status?.ToString() ?? "Bekliyor";
+                            string statusRaw = TryGetString(item, "Status");
+                            string statusText = string.IsNullOrWhiteSpace(statusRaw) ? "Bekliyor" : statusRaw;
                             string badgeClass = statusText.ToLowerInvariant() switch
                             {
                                 "onaylandı" or "approved" or "confirmed" => "bg-success",
@@ -46,17 +133,32 @@
                                 _ => "bg-warning text-dark"
                             };
 
+                            var petObj = TryGetObject(item, "Pet");
+                            string petName = TryGetString(petObj, "Name");
+                            if (string.IsNullOrWhiteSpace(petName))
+                            {
+                                petName = TryGetString(item, "PetName");
+                            }
+                            if (string.IsNullOrWhiteSpace(petName))
+                            {
+                                petName = "-";
+                            }
+
+                            string ownerText = ResolveOwnerText(item);
+                            string itemId = TryGetString(item, "Id");
+                            string dateText = TryGetString(item, "AppointmentDate");
+
                             <tr>
-                                <td>@item.AppointmentDate</td>
-                                <td>@(item.Pet?.Name ?? item.PetName ?? "-")</td>
-                                <td>@(item.OwnerName ?? item.Pet?.OwnerName ?? "-")</td>
+                                <td>@dateText</td>
+                                <td>@petName</td>
+                                <td>@ownerText</td>
                                 <td>
                                     <span class="badge rounded-pill @badgeClass">@statusText</span>
                                 </td>
                                 <td class="text-end">
-                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Detay</a>
-                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
-                                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">Sil</a>
+                                    <a asp-action="Details" asp-route-id="@itemId" class="btn btn-sm btn-outline-secondary">Detay</a>
+                                    <a asp-action="Edit" asp-route-id="@itemId" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                                    <a asp-action="Delete" asp-route-id="@itemId" class="btn btn-sm btn-outline-danger">Sil</a>
                                 </td>
                             </tr>
                         }

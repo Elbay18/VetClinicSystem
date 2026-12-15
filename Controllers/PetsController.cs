@@ -21,16 +21,27 @@ public class PetsController : Controller
 
     public async Task<IActionResult> Index(string? q)
     {
+        var currentUser = await _userManager.GetUserAsync(User);
+        if (currentUser is null) return Challenge();
+
         var query = _db.Pets
             .Include(p => p.Owner)
             .Include(p => p.VaccineRecords)
             .AsNoTracking()
             .AsQueryable();
 
+        if (!CanManageAllPets())
+        {
+            query = query.Where(p => p.OwnerId == currentUser.Id);
+        }
+
         if (!string.IsNullOrWhiteSpace(q))
         {
             var term = q.Trim().ToLower();
-            query = query.Where(p => p.Name.ToLower().Contains(term) || p.Species.ToLower().Contains(term) || p.Breed.ToLower().Contains(term));
+            query = query.Where(p =>
+                p.Name.ToLower().Contains(term) ||
+                p.Species.ToLower().Contains(term) ||
+                p.Breed.ToLower().Contains(term));
         }
 
         ViewBag.SearchQuery = q;
@@ -62,7 +73,10 @@ public class PetsController : Controller
     public async Task<IActionResult> Edit(int id)
     {
         var pet = await _db.Pets.FindAsync(id);
-        return pet is null ? NotFound() : View(pet);
+        if (pet is null) return NotFound();
+        if (!await CanAccessPetAsync(pet)) return Forbid();
+
+        return View(pet);
     }
 
     [HttpPost]
@@ -73,6 +87,10 @@ public class PetsController : Controller
 
         var existing = await _db.Pets.FindAsync(id);
         if (existing is null) return NotFound();
+        if (!await CanAccessPetAsync(existing)) return Forbid();
+
+        updated.OwnerId = existing.OwnerId;
+        ModelState.Remove(nameof(Pet.OwnerId));
 
         if (!ModelState.IsValid)
             return View(updated);
@@ -96,7 +114,10 @@ public class PetsController : Controller
             .Include(p => p.VaccineRecords.OrderByDescending(v => v.AdministeredDate))
             .FirstOrDefaultAsync(p => p.Id == id);
 
-        return pet is null ? NotFound() : View(pet);
+        if (pet is null) return NotFound();
+        if (!await CanAccessPetAsync(pet)) return Forbid();
+
+        return View(pet);
     }
 
     [HttpPost]
@@ -105,6 +126,7 @@ public class PetsController : Controller
     {
         var pet = await _db.Pets.FindAsync(petId);
         if (pet is null) return NotFound();
+        if (!await CanAccessPetAsync(pet)) return Forbid();
 
         if (!string.IsNullOrWhiteSpace(vaccineName))
         {
@@ -121,5 +143,16 @@ public class PetsController : Controller
         }
 
         return RedirectToAction(nameof(Vaccines), new { id = petId });
+    }
+
+    private bool CanManageAllPets() =>
+        User.IsInRole("Admin") || User.IsInRole("Veteriner") || User.IsInRole("Vet");
+
+    private async Task<bool> CanAccessPetAsync(Pet pet)
+    {
+        if (CanManageAllPets()) return true;
+
+        var currentUser = await _userManager.GetUserAsync(User);
+        return currentUser is not null && pet.OwnerId == currentUser.Id;
     }
 }

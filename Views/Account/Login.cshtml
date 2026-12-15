@@ -1,44 +1,56 @@
 ﻿@{
     ViewData["Title"] = "Giriş Yap";
+    var emailVal = ViewData["Email"] as string ?? string.Empty;
 }
 
-<div class="row justify-content-center">
-    <div class="col-md-6 col-lg-5">
-        <div class="card shadow-sm mt-2">
+<style>
+    .validation-summary-errors:empty,
+    .validation-summary-valid {
+        display: none !important;
+    }
+</style>
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-5">
+        <div class="card shadow-sm border-0">
             <div class="card-body p-4">
-                <h2 class="h4 mb-1">Giriş Yap</h2>
-                <p class="text-muted small mb-4">Hesabınızla oturum açın.</p>
+                <h2 class="mb-1">Giriş Yap</h2>
+                <p class="text-muted mb-4">Hesabınızla oturum açın.</p>
+
+                @if (!ViewData.ModelState.IsValid && ViewData.ModelState.Values.SelectMany(v => v.Errors).Any())
+                {
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 mb-3"></div>
+                }
 
                 <form asp-action="Login" method="post">
                     @Html.AntiForgeryToken()
-                    <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
-                    <div asp-validation-summary="All" class="alert alert-danger small py-2" role="alert"></div>
 
                     <div class="mb-3">
-                        <label for="email" class="form-label fw-medium">E-posta</label>
-                        <input id="email" type="email" name="email" class="form-control" autocomplete="email" required />
+                        <label for="Email" class="form-label">E-posta</label>
+                        <input id="Email" name="Email" type="email" value="@emailVal" class="form-control" autocomplete="username" required />
                     </div>
 
                     <div class="mb-3">
-                        <label for="password" class="form-label fw-medium">Şifre</label>
-                        <input id="password" type="password" name="password" class="form-control" autocomplete="current-password" required />
+                        <label for="Password" class="form-label">Şifre</label>
+                        <input id="Password" name="Password" type="password" class="form-control" autocomplete="current-password" required />
                     </div>
 
-                    <div class="d-grid gap-2">
+                    <div class="form-check mb-3">
+                        <input id="RememberMe" name="RememberMe" type="checkbox" value="true" class="form-check-input" />
+                        <label for="RememberMe" class="form-check-label">Beni hatırla</label>
+                    </div>
+
+                    <div class="d-grid mt-3">
                         <button type="submit" class="btn btn-primary">Giriş Yap</button>
                     </div>
+
+                    <hr class="my-4" />
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted">Hesabınız yok mu?</span>
+                        <a asp-action="Register" class="fw-semibold text-decoration-none">Kayıt Ol</a>
+                    </div>
                 </form>
-
-                <hr class="my-4" />
-
-                <div class="d-flex justify-content-between align-items-center small">
-                    <span class="text-muted">Hesabınız yok mu?</span>
-                    <a asp-action="Register" class="fw-semibold text-decoration-none">Kayıt Ol</a>
-                </div>
-
-                <p class="text-muted small mt-3 mb-0">
-                    Test hesabı: <code>admin@vetclinic.local</code> / <code>Admin123!</code>
-                </p>
             </div>
         </div>
     </div>
