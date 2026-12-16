@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using VetClinicSystem.Data;
-using VetClinicSystem.Mcp;
 using VetClinicSystem.Models;
 using VetClinicSystem.Services;
 
@@ -30,7 +29,9 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/AccessDenied";
 });
 
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ClinicDomainService>();
+builder.Services.AddScoped<RoleSyncService>();
 builder.Services.AddControllersWithViews();
 
 builder.Services.AddMcpServer()
@@ -53,12 +54,51 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapMcp("/mcp");
+app.MapMcp("/mcp").RequireAuthorization();
 app.MapControllers();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await db.Database.EnsureCreatedAsync();
+
+    var conn = db.Database.GetDbConnection();
+    await conn.OpenAsync();
+    try
+    {
+        using var checkCmd = conn.CreateCommand();
+        checkCmd.CommandText = "PRAGMA table_info(Pets);";
+        using var reader = await checkCmd.ExecuteReaderAsync();
+
+        var hasPhotoPath = false;
+        while (await reader.ReadAsync())
+        {
+            if (string.Equals(reader.GetString(1), "PhotoPath", StringComparison.OrdinalIgnoreCase))
+            {
+                hasPhotoPath = true;
+                break;
+            }
+        }
+
+        if (!hasPhotoPath)
+        {
+            using var alterCmd = conn.CreateCommand();
+            alterCmd.CommandText = "ALTER TABLE Pets ADD COLUMN PhotoPath TEXT;";
+            await alterCmd.ExecuteNonQueryAsync();
+        }
+    }
+    finally
+    {
+        await conn.CloseAsync();
+    }
+
+    var roleSync = scope.ServiceProvider.GetRequiredService<RoleSyncService>();
+    await roleSync.EnsureRolesAndStaffUsersAsync();
+}
+
 await DbSeeder.SeedAsync(app.Services);
-       
+
 app.Run();

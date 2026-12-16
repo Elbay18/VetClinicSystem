@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using VetClinicSystem.Models;
+using VetClinicSystem.Services;
 
 namespace VetClinicSystem.Controllers;
 
@@ -9,11 +10,16 @@ public class AccountController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly RoleSyncService _roleSync;
 
-    public AccountController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
+    public AccountController(
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager,
+        RoleSyncService roleSync)
     {
         _userManager = userManager;
         _signInManager = signInManager;
+        _roleSync = roleSync;
     }
 
     [HttpGet]
@@ -25,30 +31,44 @@ public class AccountController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login(string email, string password, string? returnUrl = null)
+    public async Task<IActionResult> Login(string email, string password, bool rememberMe = true, string? returnUrl = null)
     {
+        ViewData["Email"] = email;
+        ViewData["ReturnUrl"] = returnUrl;
+
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
             ModelState.AddModelError(string.Empty, "E-posta ve şifre zorunludur.");
             return View();
         }
 
-        var result = await _signInManager.PasswordSignInAsync(email.Trim(), password, isPersistent: true, lockoutOnFailure: false);
-        if (result.Succeeded)
+        var normalizedEmail = email.Trim();
+        var user = await _userManager.FindByEmailAsync(normalizedEmail);
+        if (user is null)
         {
-            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
-                return Redirect(returnUrl);
-            return RedirectToAction("Index", "Home");
+            ModelState.AddModelError(string.Empty, "Geçersiz giriş bilgileri.");
+            return View();
         }
 
-        ModelState.AddModelError(string.Empty, "Geçersiz giriş bilgileri.");
-        return View();
+        var passwordValid = await _userManager.CheckPasswordAsync(user, password);
+        if (!passwordValid)
+        {
+            ModelState.AddModelError(string.Empty, "Geçersiz giriş bilgileri.");
+            return View();
+        }
+
+        await _roleSync.EnforceRoleForEmailAsync(user);
+        await _signInManager.SignInAsync(user, isPersistent: rememberMe);
+
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return Redirect(returnUrl);
+
+        return RedirectToAction("Index", "Home");
     }
 
     [HttpGet]
     public IActionResult Register() => View();
 
-    // Yeni Register akışı: kullanıcıyı varsayılan olarak "Üye" rolünde oluşturur
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(string fullName, string email, string password)
@@ -59,10 +79,11 @@ public class AccountController : Controller
             return View();
         }
 
+        var normalizedEmail = email.Trim();
         var user = new ApplicationUser
         {
-            UserName = email.Trim(),
-            Email = email.Trim(),
+            UserName = normalizedEmail,
+            Email = normalizedEmail,
             FullName = fullName.Trim(),
             Role = "Üye",
             EmailConfirmed = true
@@ -71,7 +92,7 @@ public class AccountController : Controller
         var createResult = await _userManager.CreateAsync(user, password);
         if (createResult.Succeeded)
         {
-            await _userManager.AddToRoleAsync(user, "Üye");
+            await _roleSync.EnforceRoleForEmailAsync(user);
             await _signInManager.SignInAsync(user, isPersistent: false);
             return RedirectToAction("Index", "Home");
         }

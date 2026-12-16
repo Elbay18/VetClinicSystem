@@ -1,6 +1,11 @@
 @model Appointment
 @{
     ViewData["Title"] = "Randevu Detayı";
+    bool canManage = User.IsInRole("Admin") || User.IsInRole("Veterinarian") || User.IsInRole("Veteriner");
+    var durationText = Model.ServiceItem != null ? $"{Model.ServiceItem.DurationMinutes} dakika" : "-";
+    var priceText = Model.ServiceItem != null
+        ? $"{Model.ServiceItem.Price.ToString("N2", new System.Globalization.CultureInfo("tr-TR"))} ₺"
+        : "-";
 }
 
 <div class="row justify-content-center">
@@ -8,16 +13,21 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
                 <h2 class="h4 mb-1">Randevu Detayı</h2>
-                <p class="text-muted small mb-0">Randevu kayıt bilgilerini inceleyin.</p>
+                <p class="text-muted small mb-0">Hekim, hizmet, süre, ücret ve muayene bilgilerini inceleyin.</p>
             </div>
             <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Listeye Dön</a>
         </div>
 
-        <div class="card shadow-sm">
+        @if (TempData["Success"] != null)
+        {
+            <div class="alert alert-success">@TempData["Success"]</div>
+        }
+
+        <div class="card shadow-sm mb-3">
             <div class="card-body p-4">
                 <dl class="row mb-0">
                     <dt class="col-sm-4">Tarih / Saat</dt>
-                    <dd class="col-sm-8">@Model.AppointmentDate</dd>
+                    <dd class="col-sm-8">@Model.AppointmentDate.ToString("dd.MM.yyyy HH:mm")</dd>
 
                     <dt class="col-sm-4">Hasta</dt>
                     <dd class="col-sm-8">@(Model.Pet?.Name ?? "-")</dd>
@@ -31,11 +41,20 @@
                     <dt class="col-sm-4">Hizmet</dt>
                     <dd class="col-sm-8">@(Model.ServiceItem?.Name ?? "-")</dd>
 
+                    <dt class="col-sm-4">Hizmet Süresi</dt>
+                    <dd class="col-sm-8">@durationText</dd>
+
+                    <dt class="col-sm-4">Hizmet Ücreti</dt>
+                    <dd class="col-sm-8 fw-semibold text-success">@priceText</dd>
+
                     <dt class="col-sm-4">Durum</dt>
                     <dd class="col-sm-8">@Model.Status</dd>
 
                     <dt class="col-sm-4">Şikayet / Not</dt>
                     <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Complaint) ? "-" : Model.Complaint)</dd>
+
+                    <dt class="col-sm-4">Muayene Notu</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.ClinicalNotes) ? "-" : Model.ClinicalNotes)</dd>
                 </dl>
 
                 <div class="d-flex justify-content-end gap-2 pt-4">
@@ -44,5 +63,39 @@
                 </div>
             </div>
         </div>
+
+        @if (canManage)
+        {
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <h3 class="h6 mb-3">Hekim / Admin Onay ve Muayene Notu</h3>
+
+                    <div class="d-flex gap-2 mb-3">
+                        <form asp-action="UpdateStatus" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="status" value="@AppointmentStatus.Approved" />
+                            <button type="submit" class="btn btn-success btn-sm">Onayla</button>
+                        </form>
+                        <form asp-action="UpdateStatus" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="status" value="@AppointmentStatus.Rejected" />
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Reddet</button>
+                        </form>
+                    </div>
+
+                    <form asp-action="AddClinicalNote" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <div class="mb-3">
+                            <label for="clinicalNotes" class="form-label small fw-medium">Muayene Notu</label>
+                            <textarea id="clinicalNotes" name="clinicalNotes" rows="3" class="form-control">@Model.ClinicalNotes</textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">Notu Kaydet ve Tamamlandı İşaretle</button>
+                    </form>
+                </div>
+            </div>
+        }
     </div>
 </div>

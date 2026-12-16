@@ -14,12 +14,22 @@
         <button type="submit" class="btn btn-outline-secondary">Ara</button>
     </div>
 </form>
-<table class="table table-striped">
-    <thead><tr><th>Ad</th><th>Tür / Irk</th><th>Kilo (kg)</th><th>Çip No</th><th>İşlemler</th></tr></thead>
+<table class="table table-striped align-middle">
+    <thead><tr><th>Fotoğraf</th><th>Ad</th><th>Tür / Irk</th><th>Kilo (kg)</th><th>Çip No</th><th>İşlemler</th></tr></thead>
     <tbody>
     @foreach (var p in Model)
     {
         <tr>
+            <td>
+                @if (!string.IsNullOrWhiteSpace(p.PhotoPath))
+                {
+                    <img src="@p.PhotoPath" alt="@p.Name" class="rounded" style="width:48px;height:48px;object-fit:cover;" />
+                }
+                else
+                {
+                    <span class="text-muted small">-</span>
+                }
+            </td>
             <td>@p.Name</td>
             <td>@p.Species / @p.Breed</td>
             <td>@p.WeightKg</td>

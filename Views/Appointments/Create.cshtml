@@ -1,6 +1,8 @@
 ﻿@model Appointment
+@using System.Text.Json
 @{
     ViewData["Title"] = "Yeni Randevu";
+    var serviceDetailsJson = JsonSerializer.Serialize(ViewBag.ServiceDetails ?? Array.Empty<object>());
 }
 
 <div class="row justify-content-center">
@@ -38,10 +40,23 @@
 
                         <div class="col-md-6">
                             <label asp-for="ServiceItemId" class="form-label fw-medium">Hizmet</label>
-                            <select asp-for="ServiceItemId" asp-items="ViewBag.Services" class="form-select">
+                            <select asp-for="ServiceItemId" asp-items="ViewBag.Services" id="ServiceItemId" class="form-select">
                                 <option value="">-- Hizmet Seçin --</option>
                             </select>
                             <span asp-validation-for="ServiceItemId" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div id="serviceInfoBox" class="alert alert-light border mb-3 d-none">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <span class="text-muted small d-block">Seçilen Hizmet Süresi</span>
+                                <strong id="serviceDurationText">-</strong>
+                            </div>
+                            <div class="text-end">
+                                <span class="text-muted small d-block">Hizmet Ücreti</span>
+                                <strong id="servicePriceText" class="text-success fs-6">-</strong>
+                            </div>
                         </div>
                     </div>
 
@@ -69,4 +84,30 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const services = @Html.Raw(serviceDetailsJson);
+            const selectEl = document.getElementById("ServiceItemId");
+            const infoBox = document.getElementById("serviceInfoBox");
+            const durationEl = document.getElementById("serviceDurationText");
+            const priceEl = document.getElementById("servicePriceText");
+
+            function updateServiceSummary() {
+                const selectedId = parseInt(selectEl.value || "0", 10);
+                const found = services.find(s => (s.Id ?? s.id) === selectedId);
+                if (!found) {
+                    infoBox.classList.add("d-none");
+                    return;
+                }
+                const duration = found.DurationMinutes ?? found.durationMinutes ?? 0;
+                const price = found.Price ?? found.price ?? 0;
+                durationEl.textContent = `${duration} dakika`;
+                priceEl.textContent = `${Number(price).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
+                infoBox.classList.remove("d-none");
+            }
+
+            selectEl.addEventListener("change", updateServiceSummary);
+            updateServiceSummary();
+        })();
+    </script>
 }

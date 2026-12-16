@@ -41,7 +41,7 @@ public class AppointmentsController : Controller
 
         if (!User.IsInRole("Admin"))
         {
-            if (User.IsInRole("Veterinarian") || User.IsInRole("Veteriner"))
+            if (IsStaffRole())
             {
                 query = query.Where(a => a.Veterinarian != null && a.Veterinarian.FullName == user.FullName);
             }
@@ -104,6 +104,7 @@ public class AppointmentsController : Controller
 
         appointment.OwnerId = user.Id;
         appointment.Status = AppointmentStatus.Pending;
+        appointment.ClinicalNotes = null;
         ModelState.Remove(nameof(Appointment.OwnerId));
 
         var slotCheck = await _domainService.ValidateAppointmentSlotAsync(
@@ -138,6 +139,7 @@ public class AppointmentsController : Controller
 
         var appt = await _db.Appointments
             .Include(a => a.Veterinarian)
+            .Include(a => a.ServiceItem)
             .FirstOrDefaultAsync(a => a.Id == id);
 
         if (appt is null) return NotFound();
@@ -158,12 +160,13 @@ public class AppointmentsController : Controller
 
         var existing = await _db.Appointments
             .Include(a => a.Veterinarian)
+            .Include(a => a.ServiceItem)
             .FirstOrDefaultAsync(a => a.Id == id);
 
         if (existing is null) return NotFound();
         if (!await CanAccessAppointmentAsync(existing)) return Forbid();
 
-        if (!User.IsInRole("Admin") && existing.OwnerId == user.Id)
+        if (!User.IsInRole("Admin") && !IsStaffRole())
         {
             var ownsPet = await _db.Pets.AnyAsync(p => p.Id == appointment.PetId && p.OwnerId == user.Id);
             if (!ownsPet)
@@ -173,6 +176,10 @@ public class AppointmentsController : Controller
         }
 
         appointment.OwnerId = existing.OwnerId;
+        if (!User.IsInRole("Admin") && !IsStaffRole())
+        {
+            appointment.Status = existing.Status;
+        }
         ModelState.Remove(nameof(Appointment.OwnerId));
 
         var slotCheck = await _domainService.ValidateAppointmentSlotAsync(
@@ -198,7 +205,7 @@ public class AppointmentsController : Controller
         existing.AppointmentDate = appointment.AppointmentDate;
         existing.Complaint = appointment.Complaint;
 
-        if (User.IsInRole("Admin") || User.IsInRole("Veterinarian") || User.IsInRole("Veteriner"))
+        if (User.IsInRole("Admin") || IsStaffRole())
         {
             existing.Status = appointment.Status;
             existing.ClinicalNotes = appointment.ClinicalNotes;
@@ -286,6 +293,9 @@ public class AppointmentsController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    private bool IsStaffRole() =>
+        User.IsInRole("Veterinarian") || User.IsInRole("Veteriner");
+
     private async Task<bool> CanAccessAppointmentAsync(Appointment appt)
     {
         if (User.IsInRole("Admin")) return true;
@@ -295,7 +305,7 @@ public class AppointmentsController : Controller
 
         if (appt.OwnerId == user.Id) return true;
 
-        if (User.IsInRole("Veterinarian") || User.IsInRole("Veteriner"))
+        if (IsStaffRole())
         {
             var vet = appt.Veterinarian ?? await _db.Veterinarians.FindAsync(appt.VeterinarianId);
             if (vet is not null && vet.FullName == user.FullName)
@@ -308,16 +318,25 @@ public class AppointmentsController : Controller
     private async Task PopulateDropdownsAsync(ApplicationUser user)
     {
         var petsQuery = _db.Pets.AsQueryable();
-        if (!User.IsInRole("Admin"))
+        if (!User.IsInRole("Admin") && !IsStaffRole())
         {
             petsQuery = petsQuery.Where(p => p.OwnerId == user.Id);
         }
 
+        var services = await _db.ServiceItems.AsNoTracking().OrderBy(s => s.Name).ToListAsync();
+
         ViewBag.Pets = new SelectList(await petsQuery.OrderBy(p => p.Name).ToListAsync(), "Id", "Name");
         ViewBag.Veterinarians = new SelectList(
-            await _db.Veterinarians.Where(v => v.IsAvailable).OrderBy(v => v.FullName).ToListAsync(),
+            await _db.Veterinarians.AsNoTracking().Where(v => v.IsAvailable).OrderBy(v => v.FullName).ToListAsync(),
             "Id",
             "FullName");
-        ViewBag.Services = new SelectList(await _db.ServiceItems.OrderBy(s => s.Name).ToListAsync(), "Id", "Name");
+        ViewBag.Services = new SelectList(services, "Id", "Name");
+        ViewBag.ServiceDetails = services.Select(s => new
+        {
+            s.Id,
+            s.Name,
+            s.DurationMinutes,
+            s.Price
+        }).ToList();
     }
 }

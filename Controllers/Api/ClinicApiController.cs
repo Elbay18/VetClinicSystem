@@ -1,102 +1,92 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using VetClinicSystem.Data;
-using VetClinicSystem.Models;
 using VetClinicSystem.Services;
 
 namespace VetClinicSystem.Controllers.Api;
 
-[Authorize]
 [ApiController]
+[Authorize]
 [Route("api/clinic")]
 public class ClinicApiController : ControllerBase
 {
-    private readonly ClinicDomainService _clinicService;
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly ApplicationDbContext _db;
+    private readonly ClinicDomainService _domain;
 
-    public ClinicApiController(
-        ClinicDomainService clinicService,
-        UserManager<ApplicationUser> userManager,
-        ApplicationDbContext db)
+    public ClinicApiController(ClinicDomainService domain)
     {
-        _clinicService = clinicService;
-        _userManager = userManager;
-        _db = db;
+        _domain = domain;
     }
 
-    [HttpGet("pets")]
-    public async Task<IActionResult> GetPets([FromQuery] string? q = null)
+    [HttpGet("veterinarians")]
+    public async Task<ActionResult<List<VeterinarianDto>>> GetVeterinarians(
+        [FromQuery] string? specialization = null,
+        [FromQuery] bool? available = null)
     {
-        var user = await _userManager.GetUserAsync(User);
-        if (user is null) return Unauthorized();
-
-        var pets = await _clinicService.SearchPetsAsync(q);
-        if (!IsStaff() && !string.IsNullOrWhiteSpace(user.Email))
-        {
-            pets = pets
-                .Where(p => string.Equals(p.OwnerEmail, user.Email, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-        }
-
-        return Ok(pets);
+        var list = await _domain.GetVeterinariansAsync(specialization, available);
+        return Ok(list);
     }
 
-    [HttpGet("appointments")]
-    public async Task<IActionResult> GetAppointments([FromQuery] DateTime? date = null)
+    [HttpGet("available-slots")]
+    public async Task<ActionResult<List<AvailableVetSlotDto>>> GetAvailableSlots(
+        [FromQuery] int serviceItemId,
+        [FromQuery] DateTime? date = null)
     {
-        var user = await _userManager.GetUserAsync(User);
-        if (user is null) return Unauthorized();
+        if (serviceItemId <= 0)
+            return BadRequest(new { message = "Geçerli bir hizmet seçilmelidir." });
 
-        var targetDate = (date ?? DateTime.Today).Date;
-        var dayEnd = targetDate.AddDays(1);
-
-        var query = _db.Appointments
-            .Include(a => a.Pet)
-            .Include(a => a.Veterinarian)
-            .Include(a => a.ServiceItem)
-            .AsNoTracking()
-            .Where(a => a.AppointmentDate >= targetDate && a.AppointmentDate < dayEnd);
-
-        if (!IsStaff())
-        {
-            query = query.Where(a => a.OwnerId == user.Id);
-        }
-
-        var items = await query
-            .OrderBy(a => a.AppointmentDate)
-            .Select(a => new AppointmentSlotDto(
-                a.Id,
-                a.AppointmentDate,
-                a.Pet != null ? a.Pet.Name : string.Empty,
-                a.Veterinarian != null ? a.Veterinarian.FullName : string.Empty,
-                a.ServiceItem != null ? a.ServiceItem.Name : string.Empty,
-                a.Status.ToString()
-            ))
-            .ToListAsync();
-
-        return Ok(items);
+        var targetDate = (date ?? DateTime.Today.AddDays(1)).Date;
+        var slots = await _domain.GetAvailableSlotsAsync(serviceItemId, targetDate);
+        return Ok(slots);
     }
 
-    [HttpGet("due-vaccines")]
-    public async Task<IActionResult> GetDueVaccines([FromQuery] int withinDays = 30)
+    [HttpGet("pets/{petId:int}/vaccines")]
+    public async Task<ActionResult<PetVaccineReportDto>> GetPetVaccines(int petId)
     {
-        var user = await _userManager.GetUserAsync(User);
-        if (user is null) return Unauthorized();
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var isAdmin = User.IsInRole("Admin");
 
-        var vaccines = await _clinicService.GetDueVaccinesAsync(withinDays);
-        if (!IsStaff() && !string.IsNullOrWhiteSpace(user.Email))
-        {
-            vaccines = vaccines
-                .Where(v => string.Equals(v.OwnerEmail, user.Email, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-        }
+        var report = await _domain.GetPetVaccineReportAsync(petId, userId, isAdmin);
+        if (report is null)
+            return NotFound(new { message = "Kayıt bulunamadı veya erişim yetkiniz yok." });
 
-        return Ok(vaccines);
+        return Ok(report);
     }
 
-    private bool IsStaff() =>
-        User.IsInRole("Admin") || User.IsInRole("Veteriner") || User.IsInRole("Vet");
+    [HttpGet("reports/services")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<List<ServiceRevenueReportDto>>> GetServiceRevenueReport()
+    {
+        var report = await _domain.GetServiceRevenueReportAsync();
+        return Ok(report);
+    }
+
+    [HttpPost("appointments")]
+    public async Task<ActionResult<CreatedAppointmentDto>> CreateAppointment([FromBody] CreateAppointmentRequest request)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+            return Unauthorized();
+
+        var isAdmin = User.IsInRole("Admin");
+        var result = await _domain.CreateAppointmentForUserAsync(
+            userId,
+            isAdmin,
+            request.PetId,
+            request.VeterinarianId,
+            request.ServiceItemId,
+            request.AppointmentDate,
+            request.Complaint);
+
+        if (!result.Ok || result.Data is null)
+            return BadRequest(new { message = result.Error });
+
+        return CreatedAtAction(nameof(GetAvailableSlots), new { serviceItemId = request.ServiceItemId, date = request.AppointmentDate.Date }, result.Data);
+    }
 }
+
+public sealed record CreateAppointmentRequest(
+    int PetId,
+    int VeterinarianId,
+    int ServiceItemId,
+    DateTime AppointmentDate,
+    string? Complaint);

@@ -12,6 +12,7 @@ public class Pet
     public double WeightKg { get; set; }
     public string? MicrochipCode { get; set; }
     public string? Notes { get; set; }
+    public string? PhotoPath { get; set; }
     public ICollection<VaccineRecord> VaccineRecords { get; set; } = new List<VaccineRecord>();
     public ICollection<Appointment> Appointments { get; set; } = new List<Appointment>();
 }

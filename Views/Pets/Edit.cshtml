@@ -3,15 +3,38 @@
     ViewData["Title"] = "Hasta Düzenle";
 }
 <h2>Hasta Düzenle</h2>
-<form asp-action="Edit" method="post" style="max-width:520px;">
+<form asp-action="Edit" method="post" enctype="multipart/form-data" style="max-width:520px;">
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="PhotoPath" />
     <div asp-validation-summary="All" class="text-danger mb-2"></div>
+
     <div class="mb-3"><label asp-for="Name" class="form-label">Ad</label><input asp-for="Name" class="form-control" required /></div>
     <div class="mb-3"><label asp-for="Species" class="form-label">Tür</label><input asp-for="Species" class="form-control" required /></div>
     <div class="mb-3"><label asp-for="Breed" class="form-label">Irk</label><input asp-for="Breed" class="form-control" required /></div>
     <div class="mb-3"><label asp-for="WeightKg" class="form-label">Kilo (kg)</label><input asp-for="WeightKg" type="number" step="0.1" class="form-control" /></div>
     <div class="mb-3"><label asp-for="MicrochipCode" class="form-label">Mikroçip No</label><input asp-for="MicrochipCode" class="form-control" /></div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.PhotoPath))
+    {
+        <div class="mb-3">
+            <label class="form-label d-block">Mevcut Fotoğraf</label>
+            <img src="@Model.PhotoPath" alt="@Model.Name" class="img-thumbnail mb-2" style="width:110px;height:110px;object-fit:cover;" />
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="removePhoto" name="removePhoto" value="true" />
+                <label class="form-check-label text-danger" for="removePhoto">
+                    Mevcut fotoğrafı kaldır
+                </label>
+            </div>
+        </div>
+    }
+
+    <div class="mb-3">
+        <label for="photoFile" class="form-label">Yeni Fotoğraf (İsteğe bağlı)</label>
+        <input type="file" id="photoFile" name="photoFile" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+        <span class="text-danger small">@Html.ValidationMessage("photoFile")</span>
+    </div>
+
     <div class="mb-3"><label asp-for="Notes" class="form-label">Notlar</label><textarea asp-for="Notes" class="form-control"></textarea></div>
     <button type="submit" class="btn btn-primary">Güncelle</button>
     <a asp-action="Index" class="btn btn-secondary">Geri</a>

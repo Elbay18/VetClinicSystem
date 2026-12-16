@@ -1,44 +1,13 @@
 ﻿@model IEnumerable<dynamic>
 @using Microsoft.CSharp.RuntimeBinder
+@using System.Globalization
 @{
     ViewData["Title"] = "Randevular";
     var items = Model?.ToList() ?? new List<dynamic>();
+    bool canManageStatus = User.IsInRole("Admin") || User.IsInRole("Veterinarian") || User.IsInRole("Veteriner");
+    var trCulture = new CultureInfo("tr-TR");
 
-    string TryGetString(object? obj, string propName)
-    {
-        if (obj == null) return string.Empty;
-        try
-        {
-            var prop = obj.GetType().GetProperty(propName);
-            var val = prop?.GetValue(obj);
-            return val?.ToString() ?? string.Empty;
-        }
-        catch
-        {
-            try
-            {
-                dynamic d = obj;
-                var val = propName switch
-                {
-                    "Name" => d.Name,
-                    "FullName" => d.FullName,
-                    "UserName" => d.UserName,
-                    "Email" => d.Email,
-                    "Status" => d.Status,
-                    "AppointmentDate" => d.AppointmentDate,
-                    "Id" => d.Id,
-                    _ => null
-                };
-                return val?.ToString() ?? string.Empty;
-            }
-            catch (RuntimeBinderException)
-            {
-                return string.Empty;
-            }
-        }
-    }
-
-    object? TryGetObject(object? obj, string propName)
+    object? TryGetMember(object? obj, string propName)
     {
         if (obj == null) return null;
         try
@@ -52,8 +21,19 @@
                 dynamic d = obj;
                 return propName switch
                 {
+                    "Id" => d.Id,
+                    "Name" => d.Name,
+                    "FullName" => d.FullName,
+                    "UserName" => d.UserName,
+                    "Email" => d.Email,
+                    "Status" => d.Status,
+                    "AppointmentDate" => d.AppointmentDate,
+                    "DurationMinutes" => d.DurationMinutes,
+                    "Price" => d.Price,
                     "Pet" => d.Pet,
                     "Owner" => d.Owner,
+                    "Veterinarian" => d.Veterinarian,
+                    "ServiceItem" => d.ServiceItem,
                     "ApplicationUser" => d.ApplicationUser,
                     "User" => d.User,
                     _ => null
@@ -66,15 +46,18 @@
         }
     }
 
+    string TryGetString(object? obj, string propName) =>
+        TryGetMember(obj, propName)?.ToString() ?? string.Empty;
+
     string ResolveOwnerText(object? item)
     {
-        var pet = TryGetObject(item, "Pet");
-        var owner = TryGetObject(pet, "Owner")
-                    ?? TryGetObject(item, "Owner")
-                    ?? TryGetObject(pet, "ApplicationUser")
-                    ?? TryGetObject(pet, "User")
-                    ?? TryGetObject(item, "ApplicationUser")
-                    ?? TryGetObject(item, "User");
+        var pet = TryGetMember(item, "Pet");
+        var owner = TryGetMember(pet, "Owner")
+                    ?? TryGetMember(item, "Owner")
+                    ?? TryGetMember(pet, "ApplicationUser")
+                    ?? TryGetMember(pet, "User")
+                    ?? TryGetMember(item, "ApplicationUser")
+                    ?? TryGetMember(item, "User");
 
         var candidates = new[]
         {
@@ -93,10 +76,15 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
         <h2 class="h4 mb-1">Randevular</h2>
-        <p class="text-muted small mb-0">Klinik randevu kayıtlarını ve durumlarını görüntüleyin.</p>
+        <p class="text-muted small mb-0">Klinik randevu kayıtlarını, hizmet ücretlerini ve durumlarını görüntüleyin.</p>
     </div>
     <a asp-action="Create" class="btn btn-primary">+ Yeni Randevu</a>
 </div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
 
 <div class="card shadow-sm">
     <div class="card-body p-0">
@@ -116,6 +104,10 @@
                             <th>Tarih / Saat</th>
                             <th>Hasta</th>
                             <th>Sahibi</th>
+                            <th>Hekim</th>
+                            <th>Hizmet</th>
+                            <th>Süre</th>
+                            <th>Ücret</th>
                             <th>Durum</th>
                             <th class="text-end">İşlemler</th>
                         </tr>
@@ -124,38 +116,73 @@
                         @foreach (var item in items)
                         {
                             string statusRaw = TryGetString(item, "Status");
-                            string statusText = string.IsNullOrWhiteSpace(statusRaw) ? "Bekliyor" : statusRaw;
+                            string statusText = string.IsNullOrWhiteSpace(statusRaw) ? "Pending" : statusRaw;
                             string badgeClass = statusText.ToLowerInvariant() switch
                             {
-                                "onaylandı" or "approved" or "confirmed" => "bg-success",
-                                "tamamlandı" or "completed" => "bg-primary",
-                                "iptal" or "cancelled" or "canceled" => "bg-danger",
+                                "approved" or "onaylandı" or "confirmed" => "bg-success",
+                                "completed" or "tamamlandı" => "bg-primary",
+                                "rejected" or "reddedildi" or "cancelled" or "canceled" => "bg-danger",
                                 _ => "bg-warning text-dark"
                             };
 
-                            var petObj = TryGetObject(item, "Pet");
+                            var petObj = TryGetMember(item, "Pet");
                             string petName = TryGetString(petObj, "Name");
-                            if (string.IsNullOrWhiteSpace(petName))
-                            {
-                                petName = TryGetString(item, "PetName");
-                            }
-                            if (string.IsNullOrWhiteSpace(petName))
-                            {
-                                petName = "-";
-                            }
+                            if (string.IsNullOrWhiteSpace(petName)) petName = TryGetString(item, "PetName");
+                            if (string.IsNullOrWhiteSpace(petName)) petName = "-";
+
+                            var vetObj = TryGetMember(item, "Veterinarian");
+                            string vetName = TryGetString(vetObj, "FullName");
+                            if (string.IsNullOrWhiteSpace(vetName)) vetName = TryGetString(item, "VeterinarianName");
+                            if (string.IsNullOrWhiteSpace(vetName)) vetName = "-";
+
+                            var serviceObj = TryGetMember(item, "ServiceItem");
+                            string serviceName = TryGetString(serviceObj, "Name");
+                            if (string.IsNullOrWhiteSpace(serviceName)) serviceName = TryGetString(item, "ServiceName");
+                            if (string.IsNullOrWhiteSpace(serviceName)) serviceName = "-";
+
+                            var durationObj = TryGetMember(serviceObj, "DurationMinutes") ?? TryGetMember(item, "DurationMinutes");
+                            string durationText = durationObj != null ? $"{durationObj} dk" : "-";
+
+                            var priceObj = TryGetMember(serviceObj, "Price") ?? TryGetMember(item, "Price");
+                            string priceText = priceObj is IFormattable fmtPrice
+                                ? $"{fmtPrice.ToString("N2", trCulture)} ₺"
+                                : "-";
 
                             string ownerText = ResolveOwnerText(item);
                             string itemId = TryGetString(item, "Id");
-                            string dateText = TryGetString(item, "AppointmentDate");
+
+                            var dateRaw = TryGetMember(item, "AppointmentDate");
+                            string dateText = dateRaw is DateTime dt
+                                ? dt.ToString("dd.MM.yyyy HH:mm")
+                                : (DateTime.TryParse(dateRaw?.ToString(), out var parsedDt) ? parsedDt.ToString("dd.MM.yyyy HH:mm") : (dateRaw?.ToString() ?? "-"));
 
                             <tr>
                                 <td>@dateText</td>
                                 <td>@petName</td>
                                 <td>@ownerText</td>
+                                <td>@vetName</td>
+                                <td>@serviceName</td>
+                                <td>@durationText</td>
+                                <td class="fw-semibold text-success">@priceText</td>
                                 <td>
                                     <span class="badge rounded-pill @badgeClass">@statusText</span>
                                 </td>
                                 <td class="text-end">
+                                    @if (canManageStatus)
+                                    {
+                                        <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@itemId" />
+                                            <input type="hidden" name="status" value="Approved" />
+                                            <button type="submit" class="btn btn-sm btn-success">Onayla</button>
+                                        </form>
+                                        <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@itemId" />
+                                            <input type="hidden" name="status" value="Rejected" />
+                                            <button type="submit" class="btn btn-sm btn-outline-warning">Reddet</button>
+                                        </form>
+                                    }
                                     <a asp-action="Details" asp-route-id="@itemId" class="btn btn-sm btn-outline-secondary">Detay</a>
                                     <a asp-action="Edit" asp-route-id="@itemId" class="btn btn-sm btn-outline-primary">Düzenle</a>
                                     <a asp-action="Delete" asp-route-id="@itemId" class="btn btn-sm btn-outline-danger">Sil</a>
