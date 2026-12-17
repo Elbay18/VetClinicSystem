@@ -1,11 +1,13 @@
 # Veteriner Kliniği Randevu ve Hasta Takip Sistemi
 
-Bu projede ASP.NET Core MVC (.NET 10), Entity Framework Core ve ASP.NET Core Identity kullanarak veteriner kliniklerinin, hekimlerin, evcil hayvanların, aşı geçmişlerinin ve randevuların yönetileceği bir web uygulaması geliştireceğiz. Sistemde ayrıca LINQ tabanlı REST API rapor/sorgu uçları ve yapay zekâ asistanlarının çağırabileceği yetkili bir MCP (Model Context Protocol) sunucusu yer alacaktır.
-## Örnek Test Kullanıcıları
-* **Yönetici (Admin):** `admin@vetclinic.local` / `Admin123!`
-* **Hasta Sahibi (Owner):** `sahip@vetclinic.local` / `Owner123!`
+Veteriner Kliniği Randevu ve Hasta Takip Sistemi, ASP.NET Core MVC (.NET 10), Entity Framework Core ve ASP.NET Core Identity kullanarak geliştirdiğim bir web uygulamasıdır. Projenin temel amacı, veteriner kliniklerinin, hekimlerin, evcil hayvanların, aşı geçmişlerinin ve randevuların yönetimini tek bir iş mantığı katmanı (ClinicDomainService) üzerinden yürütmek; aynı zamanda LINQ tabanlı REST API rapor/sorgu uçları ve yetkili bir MCP (Model Context Protocol) sunucusu sunmaktrr.
 
-## Temel Kullanım Senaryoları
-1. Uygulamayı `http://localhost:5055` adresinde başlatıp giriş yapma.
-2. Hasta (evcil hayvan) kaydı oluşturma ve aşı geçmişini görüntüleme.
-3. Randevu planlama, durum güncelleme ve klinik rapor/API/MCP akışlarını kontrol etme.
+Uygulamayı çalıştırmak oldukça basit. Bilgisayarda .NET 10 SDK kuruluysa terminalden VetClinicSystem klasörüne girip, 
+"cd C:\Users\user\Desktop\VetKlinikProje\VetClinicSystem    dotnet run --urls "http://localhost:5055"
+ komutunu çalıştırmanız yeterli. Uygulama ayağa kalktığında http://localhost:5055 (veya konsolda görünen yerel adres) üzerinden sisteme erişebilirsiniz. Veritabanı olarak SQLite (vetclinic.db) kullanılıyor; ilk kurulumda veya migration gerektiğinde dotnet ef database update komutu ile veritabanı güncelleyebilirsiniz. Tablo yapısında Identity kullanıcı ve rollerinin yanında evcil hayvan (Pet), aşı kaydı (VaccineRecord), veteriner (Veterinarian), hizmet (ServiceItem), randevu (Appointment) ve klinik (Clinic) yapıları yer alıyor.
+
+Örnek test kullanıcıları olarak Yönetici (Admin) için B241210565@sakarya.edu.tr / sau ve Hasta Sahibi (Owner) için  hesapı bulunuyor. Sistemde Admin tüm kayıtları ve sistem ayarlarını yönetebiliyor, veterinerler kendi randevularını görüp onaylayabiliyor veya reddederek muayene notu girebiliyor. Üyeler (hayvan sahipleri) ise kayıt ekranından kendi hesaplarını oluşturup yalnızca kendi evcil hayvanlarını ve randevularını yönetebiliyor; adres çubuğundan ID değiştirerek başka bir kullanıcının kaydına erişmeleri sunucu tarafında engellenmiş durumda. Tüm temel varlıklarda CRUD işlemleri ile hem istemci hem sunucu tarafı doğrulamalar aktif olarak çalışıyor.
+
+Temel kullanım senaryoları arasında uygulamayı http://localhost:5055 adresinde başlatıp giriş yapmak, hasta (evcil hayvan) kaydı oluşturup aşı geçmişini görüntülemek ve randevu planlama, durum güncelleme ile klinik rapor/API/MCP akışlarını kontrol etmek yer alıyor. Evcil hayvan kayıtlarında fotoğraf yükleme, değiştirme ve silme işlemleri de destekleniyor; dosya uzantısı ve 5 MB boyut sınırı sunucuda kontrol ediliyor, geçerli dosyalar benzersiz Guid isimleriyle wwwroot/uploads/pets/ klasörüne kaydediliyor ve fotoğraf kaldırıldığında veya değiştirildiğinde eski dosya diskten siliniyor.
+
+Ayrıca Controllers/Api altında veritabanından LINQ sorgularıyla veri çeken REST API uçları bulunuyor ve http://localhost:5055 üzerinden GET istekleriyle JSON yanıtı alınabiliyor. Yapay zekâ asistanlarının (VS Code, Claude Desktop, MCP Inspector vb.) bağlanabilmesi için /mcp ucunda yetkilendirme ile korunan bir MCP sunucusu da mevcut. Bu sunucudaki uygun_saatler seçilen hizmet ve tarih için boş randevu aralıklarını listeliyor, asi_takvimi kullanıcının yetkili olduğu evcil hayvanın geçmiş ve yaklaşan aşılarını döndürüyor, randevu_olustur ise çakışma ve mesai saati (09:00-18:00) kontrolleri sonrası uygun durumda Pending statüsünde yeni randevu oluşturuyor; bir engel varsa nedenini açıkça belirtiyor.
